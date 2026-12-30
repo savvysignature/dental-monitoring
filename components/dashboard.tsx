@@ -26,7 +26,7 @@ function Figure({ href, value, label, line, share, tone }: { href: string; value
 export function Dashboard() {
   const { patients, decided, appointments, today } = usePortal();
   const [group, setGroup] = useState<(typeof groups)[number]["id"]>("all");
-  const [open, setOpen] = useState<string | null>("omar-haddad");
+  const [open, setOpen] = useState<string | null>("adam-khan");
   const waiting = patientStatuses.filter((s) => s.id !== "ontrack" && s.id !== "waiting").flatMap((s) => patients.filter((p) => p.status === s.id));
   const pills = useGlide<HTMLDivElement>(group);
   const isScan = (status: string) => status === "urgent" || status === "review";

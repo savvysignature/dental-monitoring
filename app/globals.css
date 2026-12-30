@@ -395,7 +395,7 @@ dd { font-weight: 600; overflow-wrap: anywhere; }
 .list td:first-child { border-radius: 22px 0 0 22px; }
 .list td:last-child { border-radius: 0 22px 22px 0; }
 .list td:first-child .avatar { float: left; margin-right: 0.875rem; }
-.list td:first-child div { color: var(--muted); font-size: 0.8125rem; line-height: 1.4; }
+.list td:first-child div { display: flow-root; color: var(--muted); font-size: 0.8125rem; line-height: 1.4; }
 .list td a { display: block; color: var(--ink); font-size: 1rem; font-weight: 700; text-decoration: none; }
 .list td a::after { position: absolute; inset: 0; content: ""; }
 .list td small { display: block; color: var(--muted); font-size: 0.8125rem; }

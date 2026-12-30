@@ -33,7 +33,7 @@ export function dayLoad(date: Date, today: Date, all: Appointment[]) {
   return { days, closed: date.getDay() === 0 && !listed.length, listed, count: kept.length, booked: Math.round(kept.reduce((n, a) => n + a.length * 2, 0)), cancelled: listed.length - kept.length };
 }
 
-const people = ["Tom Ellery", "Nadia Rahimi", "Jon Pryce", "Ella Marsh", "Hugo Laurent", "Tariq Aziz", "Beth Nolan", "Samir Patel", "Chloe Hughes", "Owen Clarke", "Ines Duarte", "Leo Fischer", "Amy Rowe", "Yusuf Kaya", "Freya Lund", "Marcus Hale"];
+const people = ["Tom Ellis", "Nina Ray", "John Price", "Ella Marsh", "Harry Lane", "Ali Shah", "Beth Nolan", "Sam Patel", "Chloe Hill", "Owen Clark", "Anna Day", "Leo Fisher", "Amy Ross", "Zara Ali", "Lucy Wood", "Mark Hall"];
 const work: Record<string, string[]> = { hart: ["Braces adjustment", "Aligner review", "Check-up"], carter: ["Filling", "Check-up", "X-ray", "Crown consultation"], nair: ["Scale and polish"] };
 
 /** Adds made-up appointments around the hand-written ones, so past and coming weeks look like a real clinic. */
