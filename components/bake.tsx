@@ -27,8 +27,6 @@ export function Bake() {
       const spots: Record<string, unknown> = {};
       for (const angle of angles) { const shot = mouth.picture(angle, 1500, 900, true); spots[angle] = shot.teeth.map((t) => [t.fdi, Number(t.x.toFixed(3)), Number(t.y.toFixed(3))]); await save(`photos/${id}/${angle}.webp`, await file(shot.url)); }
       index.photos[id] = { before: Boolean(before), spots };
-      const broken = Object.keys(teeth).find((fdi) => teeth[Number(fdi)].status === "broken");
-      if (broken) await save(`teeth/${broken}-broken.webp`, await file(mouth.toothPicture(Number(broken))));
       if (before) {
         const earlier = { ...teeth };
         for (const [fdi, move] of Object.entries(before)) earlier[Number(fdi)] = { ...(teeth[Number(fdi)] ?? { status: "healthy", note: "" }), move };
@@ -36,8 +34,13 @@ export function Bake() {
         for (const angle of angles) await save(`photos/${id}/${angle}-before.webp`, await file(mouth.picture(angle, 1500, 900, true).url));
       }
     }
-    mouth.setTeeth({});
-    for (const quadrant of [10, 20, 30, 40]) for (let n = 1; n <= 7; n++) await save(`teeth/${quadrant + n}.webp`, await file(mouth.toothPicture(quadrant + n)));
+    for (const quadrant of [10, 20, 30, 40]) for (let n = 1; n <= 7; n++) {
+      const fdi = quadrant + n;
+      mouth.setTeeth({});
+      await save(`teeth/${fdi}.webp`, await file(mouth.toothPicture(fdi)));
+      mouth.setTeeth({ [fdi]: { status: "broken", note: "" } });
+      await save(`teeth/${fdi}-broken.webp`, await file(mouth.toothPicture(fdi)));
+    }
     mouth.dispose();
     for (const patient of patients) {
       const list: Record<string, unknown> = {};

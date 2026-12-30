@@ -16,7 +16,7 @@ type Film = { id: string; label: string; text: string; image: Picture };
 
 export function XrayViewer({ patient }: { patient: Patient }) {
   const pz = usePanZoom();
-  const [films, setFilms] = useState<Film[]>(() => views.map((v) => ({ ...v, image: filmOf(patient, v.id) })));
+  const [films, setFilms] = useState<Film[]>(() => views.flatMap((v) => { const image = filmOf(patient, v.id); return image ? [{ ...v, image }] : []; }));
   const [current, setCurrent] = useState("panoramic");
   const [problem, setProblem] = useState("");
   const [bright, setBright] = useState(100);
@@ -30,8 +30,8 @@ export function XrayViewer({ patient }: { patient: Patient }) {
 
   useEffect(() => { const made = urls.current; return () => made.forEach((u) => URL.revokeObjectURL(u)); }, []);
 
-  const film = films.find((f) => f.id === current)!, image = film.image;
-  const flagged = Object.entries(patient.teeth).map(([fdi, t]) => ({ fdi: Number(fdi), ...t })).filter((t) => ["broken", "attention", "impacted", "filling"].includes(t.status)).sort((a, b) => Number(!a.label) - Number(!b.label) || a.fdi - b.fdi);
+  const film = films.find((f) => f.id === current), image = film?.image;
+  const flagged = Object.entries(patient.teeth).map(([fdi, t]) => ({ fdi: Number(fdi), ...t })).filter((t) => ["broken", "crown", "attention", "impacted", "filling"].includes(t.status)).sort((a, b) => Number(!a.label) - Number(!b.label) || a.fdi - b.fdi);
   const show = (id: string) => { setCurrent(id); setLine([]); setTooth(0); pz.reset(); };
   const startAgain = () => { show(current); setBright(100); setContrast(110); setInverted(false); setNumbers(false); setTool("move"); };
 
@@ -65,12 +65,12 @@ export function XrayViewer({ patient }: { patient: Patient }) {
   return (
     <div className="lightbox">
       <div className={`film-stage ${tool} ${pz.held ? "held" : ""}`} ref={pz.stage} {...pz.on} onClick={measure} onDoubleClick={(e) => { if (tool === "move" && !(e.target as HTMLElement).closest("button, input, label")) pz.zoomBy(2, { x: e.clientX, y: e.clientY }); }}>
-          <div ref={pz.sheet} className="film-sheet" style={{ aspectRatio: `${image.width} / ${image.height}`, "--ratio": image.width / image.height, ...pz.style } as React.CSSProperties}>
+          {!film || !image ? <p className="stage-wait" role="status">No X-rays yet. Upload one below.</p> : <div ref={pz.sheet} className="film-sheet" style={{ aspectRatio: `${image.width} / ${image.height}`, "--ratio": image.width / image.height, ...pz.style } as React.CSSProperties}>
             <img src={image.url} alt={`${film.label} X-ray of ${patient.name}`} draggable={false} style={{ filter: `brightness(${bright}%) contrast(${contrast}%) invert(${inverted ? 1 : 0})` }} />
             {image.teeth.filter((t) => numbers || t.fdi === tooth).map((t) => <b key={t.fdi} className={t.fdi === tooth ? "chosen" : ""} style={{ left: `${t.x * 100}%`, top: `${t.y * 100}%`, scale: 1 / pz.zoom }}>{t.fdi}</b>)}
             {line.length === 2 && <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><line x1={line[0].x * 100} y1={line[0].y * 100} x2={line[1].x * 100} y2={line[1].y * 100} /></svg>}
             {line.map((p, i) => <i key={i} style={{ left: `${p.x * 100}%`, top: `${p.y * 100}%`, scale: 1 / pz.zoom }} />)}
-          </div>
+          </div>}
 
         <div className="float film-tools" role="toolbar" aria-label="X-ray tools" aria-orientation="vertical">
           <button type="button" aria-pressed={tool === "move"} title="Hand: drag to move" onClick={() => setTool("move")}><Icon name="hand" /><span>Hand</span></button>
@@ -83,7 +83,7 @@ export function XrayViewer({ patient }: { patient: Patient }) {
           <label title="Brightness"><Icon name="sun" /><input type="range" aria-label="Brightness" min="50" max="180" value={bright} onChange={(e) => setBright(Number(e.target.value))} /></label>
           <label title="Contrast"><Icon name="contrast" /><input type="range" aria-label="Contrast" min="60" max="220" value={contrast} onChange={(e) => setContrast(Number(e.target.value))} /></label>
         </div>
-        <p className="float film-name"><b>{film.label}</b>{patient.name}, sample</p>
+        {film && <p className="float film-name"><b>{film.label}</b>{patient.name}, sample</p>}
         <ZoomKeys pz={pz} />
         {tool === "measure" && image && <p className="film-tip" role="status">{length ? `About ${length.toFixed(1)} mm` : line.length ? "Click the second point" : "Click two points to measure"}</p>}
       </div>

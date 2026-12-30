@@ -9,13 +9,12 @@ import { Segments } from "@/components/mouth-3d";
 import { usePortal } from "@/components/portal-state";
 import { Sheet } from "@/components/sheet";
 import { appointmentStatuses, dentists, type Appointment } from "@/data/appointments";
-import { details } from "@/data/details";
 import { addDays, formatDay, span } from "@/lib/clinic";
 
 type Pane = "about" | "health" | "photos" | "steps";
 
 export function AppointmentDetails({ appointment: a, today, onClose }: { appointment: Appointment; today: Date; onClose: () => void }) {
-  const { patients, saveAppointment, say } = usePortal();
+  const { patients, details, saveAppointment, say } = usePortal();
   const [pane, setPane] = useState<Pane>("about");
   const [form, setForm] = useState<"move" | "again" | null>(null);
   const patient = patients.find((p) => p.id === a.patientId), more = a.patientId ? details[a.patientId] : undefined;

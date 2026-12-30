@@ -11,10 +11,11 @@ import { usePortal } from "@/components/portal-state";
 import { ToothChart } from "@/components/tooth-chart";
 import { XrayViewer } from "@/components/xray-viewer";
 import { appointmentStatuses, dentists } from "@/data/appointments";
-import { details, type QA } from "@/data/details";
-import { patientStatuses } from "@/data/patients";
+import type { QA } from "@/data/details";
+import { patientStatuses, type Patient } from "@/data/patients";
 import type { Command } from "@/lib/assistant";
 import { addDays, formatDay, progress, span } from "@/lib/clinic";
+import { photosOf } from "@/lib/samples";
 
 const tabs = [
   { id: "information", label: "Patient information" }, { id: "appointments", label: "Appointments" }, { id: "treatment", label: "Next treatment" },
@@ -25,9 +26,17 @@ const Facts = ({ title, icon, list }: { title: string; icon: IconName; list: QA[
   <section className="tile"><h2><Icon name={icon} />{title}</h2><dl className="facts">{list.map((x) => <div key={x.q}><dt>{x.q}</dt><dd>{x.a}</dd></div>)}</dl></section>
 );
 
+/** Patients added in the demo live only in this browser tab, so the check is made here and not on the server. */
 export function PatientRecord({ id, start }: { id: string; start?: string }) {
-  const { patients, appointments, today, setBooking } = usePortal();
-  const patient = patients.find((p) => p.id === id)!, more = details[id];
+  const patient = usePortal().patients.find((p) => p.id === id);
+  if (!patient) return <div className="card quiet"><h1>Patient not found</h1><p>Patients added in the demo are cleared when the page reloads.</p><p><Link href="/patients">See all patients</Link></p></div>;
+  return <OpenRecord patient={patient} start={start} />;
+}
+
+function OpenRecord({ patient, start }: { patient: Patient; start?: string }) {
+  const { details, appointments, today, setBooking } = usePortal();
+  const { id } = patient, more = details[id];
+  const crowned = Object.entries(patient.teeth).find(([, t]) => t.status === "broken" || t.status === "crown");
   const [tab, setTab] = useState(Math.max(0, tabs.findIndex((t) => t.id === start)));
   const [tooth, setTooth] = useState(0);
   const [command, setCommand] = useState<Command>();
@@ -54,6 +63,7 @@ export function PatientRecord({ id, start }: { id: string; start?: string }) {
           <p>{patient.treatment}<b>{patient.stage}</b></p>
         </div>
         <div className="record-actions">
+          {crowned && <button type="button" className="ghost" onClick={() => { setTab(tabs.findIndex((t) => t.id === "model")); setCommand({ crown: crowned[1].status === "crown" ? "fitted" : "broken", tooth: Number(crowned[0]) }); }}><Icon name="cube" />{crowned[1].status === "crown" ? "See cap in 3D" : "Broken tooth in 3D"}</button>}
           {(patient.status === "urgent" || patient.status === "review") && <Link className="ghost" href={`/review?patient=${id}`}>Review scan</Link>}
           <button type="button" className="button" onClick={() => setBooking({ patientId: id })}>Create appointment</button>
         </div>
@@ -84,6 +94,7 @@ export function PatientRecord({ id, start }: { id: string; start?: string }) {
             <section className="tile"><h2><Icon name="clock" />History</h2><ol className="track past">{patient.timeline.map((t) => <li key={t.when + t.what}><span>{t.when}</span><b>{t.what}</b></li>)}</ol></section>
           </div>
         )}
+        {shown === "model" && !photosOf(patient).length && <p className="fine">Sample 3D model with the recorded tooth. It is not a scan of this patient.</p>}
         {shown === "model" && <div className="with-side"><Mouth3D teeth={patient.teeth} selected={tooth} onSelect={setTooth} command={command} /><Assistant patient={patient} onCommand={(c) => setCommand({ ...c })} /></div>}
         {shown === "xrays" && <XrayViewer patient={patient} />}
         {shown === "chart" && <ToothChart patient={patient} onShow={(next, fdi) => { setTooth(fdi); if (next === "model") setCommand({ tooth: fdi }); setTab(tabs.findIndex((t) => t.id === next)); }} />}

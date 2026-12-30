@@ -5,6 +5,7 @@ import { details } from "../data/details.ts";
 import { patients } from "../data/patients.ts";
 import { answer, questions } from "./assistant.ts";
 import { addDays, clash, dayLoad, fillDiary, mondayOf, monthGrid, progress, slotsPerDay } from "./clinic.ts";
+import { makePatient } from "./new-patient.ts";
 import { heights } from "./relief.ts";
 
 const lina = patients.find((p) => p.id === "lina-moreau")!, maya = patients.find((p) => p.id === "maya-lindqvist")!;
@@ -16,6 +17,7 @@ test("the assistant answers from the record and moves the 3D view", () => {
   assert.equal(answer("tell me about 46", maya).command?.tooth, 46);
   assert.equal(answer("fit a crown", lina).command?.crown, "fitted");
   assert.equal(answer("fit a crown", maya).command, undefined);
+  assert.deepEqual(answer("show the cap", patients.find((p) => p.id === "isla-grant")!).command, { crown: "fitted", tooth: 11 });
   assert.equal(answer("is the bite aligned?", maya).command?.contacts, true);
   assert.match(answer("hello", maya).text, /^I can answer/);
   for (const q of questions) assert.doesNotMatch(answer(q, maya).text, /^I can answer/, q);
@@ -59,6 +61,17 @@ test("the month view starts on Monday and never overfills a day", () => {
 
 test("every sample patient has contact details", () => {
   for (const p of patients) assert.ok(details[p.id], p.id);
+});
+
+test("an added patient gets a full record, with the tooth that was chosen", () => {
+  const form = { name: "  Test   Person ", age: 30, phone: "07700 900001", email: "", address: "", allergies: "", treatment: "Crown (cap)", note: "", problem: "broken" as const, tooth: 46 };
+  const { patient, details: more } = makePatient(form, 1);
+  assert.equal(patient.name, "Test Person");
+  assert.equal(patient.teeth[46].status, "broken");
+  assert.match(patient.reason, /46, lower right first molar/);
+  assert.equal(more.email, "Not given");
+  assert.equal(answer("broken tooth", patient).command?.tooth, 46);
+  assert.deepEqual(makePatient({ ...form, problem: "none" }, 2).patient.teeth, {});
 });
 
 test("treatment progress reads the stage text", () => {

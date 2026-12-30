@@ -23,7 +23,7 @@ Run the checks with `npm test`.
 | `app/(portal)/dashboard` | Patients who need attention |
 | `app/(portal)/appointments` | Day, week and month diary, booking and details side panels |
 | `app/(portal)/xrays` | X-ray viewer |
-| `app/(portal)/patients` | Patient list and record: photos, 3D model, X-rays, tooth chart |
+| `app/(portal)/patients` | Patient list, adding a patient, and record: photos, 3D model, X-rays, tooth chart |
 | `app/(portal)/review` | Scan review: compare, mark, upload, photo to 3D, decide |
 | `app/scan` | Patient's phone page for sending photos |
 | `components` | Shared interface parts |

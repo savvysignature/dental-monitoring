@@ -273,7 +273,9 @@ export async function createMouth(host: HTMLElement, pinFor: (fdi: number) => HT
     controls.update();
     renderer.render(scene, view);
     placePins();
-    frame = time < awakeUntil || flight ? requestAnimationFrame(tick) : 0;
+    // Slow computers need longer than the timer allows, so a movement always runs to its end.
+    const moving = (Object.keys(goal) as (keyof typeof goal)[]).some((k) => now[k] !== goal[k]);
+    frame = time < awakeUntil || flight || moving ? requestAnimationFrame(tick) : 0;
   }
 
   function placePins() {
@@ -377,11 +379,17 @@ export async function createMouth(host: HTMLElement, pinFor: (fdi: number) => HT
         mesh.quaternion.setFromAxisAngle(axis, turn);
         mesh.position.copy(neck).sub(neck.clone().applyAxisAngle(axis, turn)).addScaledVector(outward, out);
         // Shown broken at once, because still pictures are taken before the first frame.
-        if (record?.status === "broken") { buildCrown(fdi); setShape(mesh, crown!.shapes.broken); }
+        // shortcut: one broken or crowned tooth in a mouth, make "crown" a list when a patient needs more.
+        if (!crown && (record?.status === "broken" || record?.status === "crown")) {
+          buildCrown(fdi);
+          setShape(mesh, crown!.shapes[record.status === "crown" ? "prepared" : "broken"]);
+          crown!.mesh.visible = record.status === "crown";
+        }
       }
+      const fitted = crown !== null && teeth[(crown as { fdi: number }).fdi]?.status === "crown";
       lastShape = -1;
-      now.shape = goal.shape = 0;
-      now.cap = goal.cap = 1;
+      now.shape = goal.shape = fitted ? 1 : 0;
+      now.cap = goal.cap = fitted ? 0 : 1;
       paint();
     },
     select(fdi: number) { selected = fdi; paint(); },

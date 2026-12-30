@@ -1,5 +1,5 @@
 // Teeth use FDI numbers: first digit is the quadrant, second counts out from the midline.
-export type ToothStatus = "healthy" | "attention" | "broken" | "filling" | "missing" | "impacted";
+export type ToothStatus = "healthy" | "attention" | "broken" | "crown" | "filling" | "missing" | "impacted";
 export type ToothRecord = {
   status: ToothStatus;
   note: string;
@@ -15,6 +15,7 @@ export const statusLabels: Record<ToothStatus, string> = {
   healthy: "Nothing recorded",
   attention: "Needs attention",
   broken: "Broken",
+  crown: "Crown (cap)",
   filling: "Filling",
   missing: "Missing or unerupted",
   impacted: "Impacted",

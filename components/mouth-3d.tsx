@@ -24,7 +24,7 @@ const bites = [
 const crownSteps: { id: CrownStage; label: string; text: string }[] = [
   { id: "broken", label: "Broken", text: "The tooth as it is now." },
   { id: "prepared", label: "Prepared", text: "The tooth is shaped to make room." },
-  { id: "fitted", label: "Crown fitted", text: "The crown covers the tooth down to the gum." },
+  { id: "fitted", label: "Crown (cap) fitted", text: "The cap covers the tooth down to the gum." },
 ];
 
 export function Segments<T extends string | number>({ label, options, value, onChange }: { label: string; options: { id: T; label: string }[]; value: T | null; onChange: (id: T) => void }) {
@@ -60,10 +60,11 @@ export function Mouth3D({ teeth, selected, onSelect, command }: Props) {
   const [bite, setBite] = useState(0);
   const [contacts, setContacts] = useState(false);
   const [roots, setRoots] = useState(false);
-  const [crown, setCrown] = useState<CrownStage>("broken");
   const [tab, setTab] = useState<"views" | "bite" | "crown">("views");
   const [pictures, setPictures] = useState<Partial<Record<Camera, string>>>({});
-  const broken = Number(Object.keys(teeth).find((fdi) => teeth[Number(fdi)].status === "broken") ?? 0);
+  const broken = Number(Object.keys(teeth).find((fdi) => ["broken", "crown"].includes(teeth[Number(fdi)].status)) ?? 0);
+  const asRecorded: CrownStage = teeth[broken]?.status === "crown" ? "fitted" : "broken";
+  const [crown, setCrown] = useState<CrownStage>(asRecorded);
   const shownTab = tab === "crown" && !broken ? "views" : tab;
 
   useEffect(() => { calls.current = { onSelect }; });
@@ -84,9 +85,9 @@ export function Mouth3D({ teeth, selected, onSelect, command }: Props) {
   useEffect(() => {
     if (!mouth) return;
     mouth.setTeeth(teeth);
-    setCrown("broken");
+    setCrown(asRecorded);
     setPictures(Object.fromEntries(views.map((v) => [v.id, mouth.picture(v.id, 320, 200).url])));
-  }, [mouth, teeth]);
+  }, [mouth, teeth, asRecorded]);
   useEffect(() => { mouth?.select(selected); }, [mouth, teeth, selected]);
   useEffect(() => { mouth?.setLook(look); }, [mouth, look]);
   useEffect(() => { mouth?.setOpen(open); }, [mouth, open]);
@@ -106,8 +107,8 @@ export function Mouth3D({ teeth, selected, onSelect, command }: Props) {
 
   const goTo = (next: Camera) => { setCamera(next); mouth?.setCamera(next); };
   const toggleMouth = () => { if (camera === "upper" || camera === "lower") goTo("front"); setOpen(!open); };
-  const reset = () => { setLook("realistic"); setOpen(false); setBite(0); setContacts(false); setRoots(false); setCrown("broken"); onSelect(0); goTo("front"); };
-  const pinned = Object.entries(teeth).filter(([fdi, t]) => t.label && !(Number(fdi) === broken && crown === "fitted"));
+  const reset = () => { setLook("realistic"); setOpen(false); setBite(0); setContacts(false); setRoots(false); setCrown(asRecorded); onSelect(0); goTo("front"); };
+  const pinned = Object.entries(teeth).filter(([fdi, t]) => t.label && !(Number(fdi) === broken && crown !== asRecorded));
 
   return (
     <div className="mouth">
@@ -139,7 +140,7 @@ export function Mouth3D({ teeth, selected, onSelect, command }: Props) {
           )}
         </div>
 
-        <Segments label="Show below" options={[{ id: "views", label: "Views" }, { id: "bite", label: "Compare bites" }, ...(broken ? [{ id: "crown" as const, label: `Crown for ${broken}` }] : [])]} value={shownTab} onChange={setTab} />
+        <Segments label="Show below" options={[{ id: "views", label: "Views" }, { id: "bite", label: "Compare bites" }, ...(broken ? [{ id: "crown" as const, label: `Crown (cap) for ${broken}` }] : [])]} value={shownTab} onChange={setTab} />
         <div className="mouth-below">
           {shownTab === "views" && (
             <div className="thumbs">
@@ -160,7 +161,7 @@ export function Mouth3D({ teeth, selected, onSelect, command }: Props) {
           )}
           {shownTab === "crown" && (
             <div className="choices">
-              {crownSteps.map((s) => <button key={s.id} type="button" aria-pressed={crown === s.id} onClick={() => { setCrown(s.id); setCamera(null); mouth?.setCamera("front"); mouth?.look(broken); }}><b>{s.label}</b>{s.text}</button>)}
+              {crownSteps.map((s) => <button key={s.id} type="button" aria-pressed={crown === s.id} onClick={() => { setCrown(s.id); setCamera(null); mouth?.setCamera("front"); mouth?.look(broken); }}><b>{s.label}</b>{s.id === "broken" && asRecorded === "fitted" ? "The tooth before treatment." : s.text}</button>)}
             </div>
           )}
         </div>

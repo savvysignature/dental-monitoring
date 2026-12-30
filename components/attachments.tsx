@@ -28,9 +28,11 @@ export function Note({ id, empty, label }: { id: string; empty: string; label: s
 
 /** The patient's latest photo set, each with its own note. */
 export function Attachments({ patient }: { patient: Patient }) {
+  const photos = photosOf(patient);
+  if (!photos.length) return <p className="quiet">No photos yet.</p>;
   return (
     <ul className="files">
-      {photosOf(patient).map((p) => (
+      {photos.map((p) => (
         <li key={p.id}>
           <img src={p.now} alt={`${p.label} view of ${patient.name}’s teeth`} width="1500" height="900" loading="lazy" decoding="async" />
           <div><Icon name="image" /><div><b>{p.label} view</b><Note id={`${patient.id}/${p.id}`} empty="Add a note" label={`Note for the ${p.label.toLowerCase()} view`} /></div></div>

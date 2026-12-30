@@ -111,9 +111,11 @@ function expose(parts: Map<string, THREE.BufferGeometry>, patient: Patient, view
       return sum.divideScalar(count || 1);
     };
     const neck = middle(0.47, 0.55), crown = middle(0.75, 1), axis = crown.clone().sub(neck).normalize(), towards = lower ? 1 : -1;
+    // The break slopes along the arch, so it shows on back teeth as well as front ones.
+    const outward = new THREE.Vector3(crown.x, 0, crown.z + 8).normalize();
     const place = (p: THREE.Vector3) => {
       if (tilt) { p.sub(neck).applyAxisAngle(new THREE.Vector3(1, 0, 0), tilt).add(neck); p.z -= 11; p.y -= 4.5; }
-      if (record?.status === "broken") { const limit = neck.y + towards * (4.4 + (p.x - neck.x) * 0.5); p.y = lower ? Math.min(p.y, limit) : Math.max(p.y, limit); }
+      if (record?.status === "broken") { const limit = neck.y + towards * ((n > 5 ? 2.4 : 4.4) + ((p.x - neck.x) * outward.z - (p.z - neck.z) * outward.x) * 0.5); p.y = lower ? Math.min(p.y, limit) : Math.max(p.y, limit); }
       if (lower) p.y -= GAP;
       return p;
     };
@@ -126,6 +128,8 @@ function expose(parts: Map<string, THREE.BufferGeometry>, patient: Patient, view
       p.sub(spine).multiplyScalar(n > 5 ? 0.42 : 0.2).add(neck.clone().addScaledVector(axis, kept));
       place(p);
     }), [0, -0.8, 0]);
+    // A crown stops nearly all the rays, so it shows as a bright cap down to the gum.
+    if (record?.status === "crown") add(reshape(geometry, (p, normal) => { p.addScaledVector(axis, -Math.min(p.clone().sub(neck).dot(axis), 0)).addScaledVector(normal, 0.15); place(p); }), [0, 2.2, 0]);
     if (record?.status === "filling") {
       const filling = new THREE.SphereGeometry(1, 16, 12).scale(2.5, 1.5, 2.2).translate(...place(crown.clone().addScaledVector(axis, 1.6)).toArray());
       add(filling, [0, 2.6, 0]);

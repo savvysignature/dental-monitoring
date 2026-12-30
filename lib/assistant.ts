@@ -23,10 +23,13 @@ export function answer(question: string, patient: Patient): Answer {
     const record = patient.teeth[number];
     return { text: `${number} is the ${toothName(number).toLowerCase()}. ${record?.note ?? "Nothing is recorded for it."}`, command: { tooth: number } };
   }
-  if (has(q, "crown", "cap\\b", "broken"))
+  const crowned = Object.keys(patient.teeth).find((fdi) => patient.teeth[Number(fdi)].status === "crown");
+  if (has(q, "crown", "caps?\\b", "broken")) {
+    if (!broken && crowned) return { text: `Tooth ${crowned} has a crown (cap). ${patient.teeth[Number(crowned)].note}`, command: { crown: "fitted", tooth: Number(crowned) } };
     return broken
       ? { text: `Tooth ${broken[0]} is broken. This is how it would look with a crown fitted.`, command: { crown: "fitted", tooth: Number(broken[0]) } }
-      : { text: `No broken teeth are recorded for ${first}.` };
+      : { text: `No broken teeth or crowns are recorded for ${first}.` };
+  }
   if (has(q, "root", "bone", "gum")) return { text: "The gums are now see-through, so you can see the roots and jawbone.", command: { roots: true, open: false } };
   if (has(q, "bite", "align(ed|ment)?\\b", "close", "meet"))
     return { text: "The mouth is closed with bite marks on. Blue shows where the model’s teeth touch. This is an illustration, not a measurement of this patient.", command: { open: false, bite: 0, contacts: true } };
