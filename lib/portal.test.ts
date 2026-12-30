@@ -8,16 +8,16 @@ import { addDays, clash, dayLoad, fillDiary, mondayOf, monthGrid, progress, slot
 import { makePatient } from "./new-patient.ts";
 import { heights } from "./relief.ts";
 
-const lina = patients.find((p) => p.id === "lina-moreau")!, maya = patients.find((p) => p.id === "maya-lindqvist")!;
+const lily = patients.find((p) => p.id === "lily-moore")!, maya = patients.find((p) => p.id === "maya-lee")!;
 
 test("the assistant answers from the record and moves the 3D view", () => {
-  assert.match(answer("What needs attention?", lina).text, /^21, upper left central incisor/);
-  assert.deepEqual(answer("What needs attention?", lina).command, { tooth: 21 });
+  assert.match(answer("What needs attention?", lily).text, /^21, upper left central incisor/);
+  assert.deepEqual(answer("What needs attention?", lily).command, { tooth: 21 });
   assert.match(answer("What needs attention?", maya).text, /No teeth are flagged/);
   assert.equal(answer("tell me about 46", maya).command?.tooth, 46);
-  assert.equal(answer("fit a crown", lina).command?.crown, "fitted");
+  assert.equal(answer("fit a crown", lily).command?.crown, "fitted");
   assert.equal(answer("fit a crown", maya).command, undefined);
-  assert.deepEqual(answer("show the cap", patients.find((p) => p.id === "isla-grant")!).command, { crown: "fitted", tooth: 11 });
+  assert.deepEqual(answer("show the cap", patients.find((p) => p.id === "emma-grant")!).command, { crown: "fitted", tooth: 11 });
   assert.equal(answer("is the bite aligned?", maya).command?.contacts, true);
   assert.match(answer("hello", maya).text, /^I can answer/);
   for (const q of questions) assert.doesNotMatch(answer(q, maya).text, /^I can answer/, q);
@@ -43,7 +43,7 @@ test("a flat or black photo does not break the depth step", () => {
 test("the sample diary has no clashes, and new bookings are checked", () => {
   for (const a of appointments) if (a.status !== "cancelled") assert.equal(clash(appointments, a), "", a.id);
   const base = { id: "new", dentist: "hart", day: 0, length: 0.5 };
-  assert.match(clash(appointments, { ...base, start: 9.5 }), /Tom Ellery is already booked 09:00 to 10:00/);
+  assert.match(clash(appointments, { ...base, start: 9.5 }), /Tom Ellis is already booked 09:00 to 10:00/);
   assert.equal(clash(appointments, { ...base, start: 10 }), "");
   assert.match(clash(appointments, { ...base, start: 12.75 }), /break/);
   assert.match(clash(appointments, { ...base, start: 17 }), /open from/);

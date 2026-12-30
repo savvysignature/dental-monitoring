@@ -32,8 +32,8 @@ export type Patient = {
 // All patients are made up. Dates are relative so the demo never looks out of date.
 export const patients: Patient[] = [
   {
-    id: "omar-haddad",
-    name: "Omar Haddad",
+    id: "adam-khan",
+    name: "Adam Khan",
     age: 16,
     status: "urgent",
     reason: "Reported a loose bracket on the upper right second premolar",
@@ -65,8 +65,8 @@ export const patients: Patient[] = [
     ],
   },
   {
-    id: "sara-whitfield",
-    name: "Sara Whitfield",
+    id: "sara-white",
+    name: "Sara White",
     age: 27,
     status: "review",
     reason: "New photos. Check aligner fit at the upper left canine",
@@ -96,8 +96,8 @@ export const patients: Patient[] = [
     ],
   },
   {
-    id: "maya-lindqvist",
-    name: "Maya Lindqvist",
+    id: "maya-lee",
+    name: "Maya Lee",
     age: 31,
     status: "review",
     reason: "New photos. No concerns at the last review",
@@ -155,8 +155,8 @@ export const patients: Patient[] = [
     ],
   },
   {
-    id: "lina-moreau",
-    name: "Lina Moreau",
+    id: "lily-moore",
+    name: "Lily Moore",
     age: 24,
     status: "new",
     reason: "Broken front tooth. 3D scan and panoramic X-ray ready for planning",
@@ -185,8 +185,8 @@ export const patients: Patient[] = [
     ],
   },
   {
-    id: "noah-bennett",
-    name: "Noah Bennett",
+    id: "noah-green",
+    name: "Noah Green",
     age: 42,
     status: "waiting",
     reason: "Broken back tooth. Cap planned, patient to confirm the visit",
@@ -211,8 +211,8 @@ export const patients: Patient[] = [
     ],
   },
   {
-    id: "isla-grant",
-    name: "Isla Grant",
+    id: "emma-grant",
+    name: "Emma Grant",
     age: 38,
     status: "ontrack",
     reason: "Cap fitted on the front tooth. Healing well",
@@ -236,8 +236,8 @@ export const patients: Patient[] = [
     ],
   },
   {
-    id: "grace-okafor",
-    name: "Grace Okafor",
+    id: "grace-king",
+    name: "Grace King",
     age: 35,
     status: "ontrack",
     reason: "Retainer fits well",

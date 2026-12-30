@@ -8,7 +8,7 @@ import { XrayViewer } from "@/components/xray-viewer";
 
 export function XrayPage({ start }: { start?: string }) {
   const { patients } = usePortal();
-  const [id, setId] = useState(patients.some((p) => p.id === start) ? start! : "lina-moreau");
+  const [id, setId] = useState(patients.some((p) => p.id === start) ? start! : "lily-moore");
   const patient = patients.find((p) => p.id === id)!;
   return (
     <div className="bench">
