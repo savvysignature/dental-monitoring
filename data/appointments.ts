@@ -41,9 +41,3 @@ export const appointments: Appointment[] = [
   { id: "A-1029", patientId: "lina-moreau", name: "Lina Moreau", treatment: "Check-up", dentist: "hart", day: -7, start: 14, length: 0.75, status: "finished" },
   { id: "A-1012", patientId: "daniel-brooks", name: "Daniel Brooks", treatment: "Braces adjustment", dentist: "hart", day: -49, start: 15, length: 0.75, status: "finished" },
 ];
-
-/** Photo sets received, oldest first. The last day and the last week are the current ones. */
-export const scansReceived = {
-  week: { latest: [14, 19, 17, 23, 21, 26, 24], before: [12, 15, 17, 14, 18, 20, 16] },
-  month: { latest: [96, 108, 112, 144], before: [88, 92, 97, 101] },
-};

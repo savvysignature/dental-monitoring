@@ -1,13 +1,12 @@
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
-import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import type { ToothRecord } from "@/lib/teeth";
+import { loadTeeth } from "@/lib/teeth-model";
 
 export type Look = "realistic" | "solid" | "mesh";
 export type Camera = "front" | "right" | "left" | "upper" | "lower";
 export type CrownStage = "broken" | "prepared" | "fitted";
-type Bite = { back: number; side: number; tip: number; close: number; touching: number[] };
 type Teeth = Record<number, ToothRecord>;
 
 const OPEN = 0.36; // radians, about 40 mm at the front teeth
@@ -47,12 +46,12 @@ function makeMaterial(kind: "tooth" | "gum" | "bone" | "crown", shared: Record<s
       .replace("#include <color_fragment>", `#include <color_fragment>
         if (uKind == 0 && uRoots < 0.5 && vBake.y < 0.24) discard; // root tips reach past the gums
         if (uKind == 0) {
-          diffuseColor.rgb = mix(vec3(0.72, 0.55, 0.32), diffuseColor.rgb, smoothstep(0.42, 0.72, vBake.y));
+          diffuseColor.rgb = mix(uRoots > 0.5 ? vec3(0.90, 0.80, 0.60) : vec3(0.72, 0.55, 0.32), diffuseColor.rgb, smoothstep(0.42, 0.72, vBake.y));
           diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.80, 0.84, 0.87), 0.55 * smoothstep(0.9, 1.0, vBake.y));
           diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.70, 0.42, 0.16), 0.8 * vBroken);
         }
         if (uLook > 0.5) diffuseColor.rgb = uKind == 1 ? vec3(0.66, 0.82, 0.98) : vec3(0.88, 0.94, 1.0);
-        if (uKind != 2) diffuseColor.rgb *= mix(uLook > 0.5 ? vec3(0.48, 0.64, 0.90) : vec3(0.46, 0.27, 0.22), vec3(1.0), smoothstep(0.0, 0.85, vBake.x));
+        if (uKind != 2) diffuseColor.rgb *= mix(uLook > 0.5 ? vec3(0.48, 0.64, 0.90) : vec3(0.46, 0.27, 0.22), vec3(1.0), smoothstep(0.0, 0.85, max(vBake.x, uKind == 0 ? uRoots * 0.62 : 0.0))); // roots were shaded inside the gum
         float gap = dot(vContact, uBite);
         float touch = uKind == 0 ? 1.0 - smoothstep(0.06, 0.4, gap) : 0.0;
         diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(0.10, 0.55, 0.95), vec3(0.02, 0.10, 0.62), smoothstep(0.4, 1.0, touch)), touch * uContacts);
@@ -74,13 +73,12 @@ function centre(p: THREE.BufferAttribute | THREE.InterleavedBufferAttribute, bak
 type Part = { mesh: THREE.Mesh<THREE.BufferGeometry, THREE.MeshPhysicalMaterial>; whole: Float32Array; anchor: THREE.Vector3; out: THREE.Vector3; neck: THREE.Vector3; axis: THREE.Vector3; lower: boolean };
 
 export async function createMouth(host: HTMLElement, pinFor: (fdi: number) => HTMLElement | null, onPick: (fdi: number) => void, signal: AbortSignal) {
-  const gltf = await new GLTFLoader().loadAsync("/models/teeth.glb");
+  const { parts: shapes, hinge, bites } = await loadTeeth();
   if (signal.aborted) return null;
-  const { hinge, bites } = gltf.scene.userData as { hinge: [number, number, number]; bites: Bite[] };
   const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
-  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5)); // sharp enough, at about half the work of 2
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.05;
   renderer.shadowMap.enabled = true;
@@ -101,7 +99,7 @@ export async function createMouth(host: HTMLElement, pinFor: (fdi: number) => HT
   light("#cfe4ff", 0.8, [110, 10, 60]);
   light("#9fccff", 1.6, [30, 60, -120]);
   key.castShadow = true;
-  key.shadow.mapSize.set(2048, 2048);
+  key.shadow.mapSize.set(1024, 1024);
   key.shadow.normalBias = 0.25;
   key.shadow.bias = -0.0004;
   key.shadow.radius = 5;
@@ -125,16 +123,14 @@ export async function createMouth(host: HTMLElement, pinFor: (fdi: number) => HT
   const parts = new Map<number, Part>();
   const gums: THREE.Mesh[] = [], bones: THREE.Mesh[] = [];
   const materials: THREE.MeshPhysicalMaterial[] = [];
-  for (const node of [...gltf.scene.children] as THREE.Mesh[]) {
-    const fdi = Number(node.name), kind = fdi ? "tooth" : node.name.startsWith("gum") ? "gum" : "bone";
-    const lower = node.name.includes("lower") || fdi >= 30;
-    const count = node.geometry.attributes.position.count;
-    for (const name of ["_bake", "_contact"]) if (!node.geometry.attributes[name]) node.geometry.setAttribute(name, new THREE.BufferAttribute(new Uint8Array(count * 4).fill(255), 4, true));
-    node.geometry.setAttribute("broken", new THREE.BufferAttribute(new Float32Array(count), 1));
-    node.geometry.computeVertexNormals();
+  for (const [name, shape] of shapes) {
+    const geometry = shape.clone(), fdi = Number(name), kind = fdi ? "tooth" : name.startsWith("gum") ? "gum" : "bone";
+    const lower = name.includes("lower") || fdi >= 30;
+    const count = geometry.attributes.position.count;
+    geometry.setAttribute("broken", new THREE.BufferAttribute(new Float32Array(count), 1));
     const material = makeMaterial(kind, shared);
     materials.push(material);
-    const mesh = new THREE.Mesh(node.geometry, material);
+    const mesh = new THREE.Mesh(geometry, material);
     mesh.castShadow = kind !== "bone";
     mesh.receiveShadow = true;
     (lower ? lowerParts : upperParts).add(mesh);
@@ -142,7 +138,7 @@ export async function createMouth(host: HTMLElement, pinFor: (fdi: number) => HT
     if (kind === "bone") { bones.push(mesh); mesh.visible = false; material.transparent = true; material.opacity = 0.22; material.depthWrite = false; mesh.renderOrder = 2; }
     if (!fdi) continue;
     mesh.userData.fdi = fdi;
-    const p = node.geometry.attributes.position, bake = node.geometry.attributes._bake;
+    const p = geometry.attributes.position, bake = geometry.attributes._bake;
     const middle = centre(p, bake, 0.7, 1), neck = centre(p, bake, 0.47, 0.55);
     const out = new THREE.Vector3(middle.x, 0, middle.z + 8).normalize();
     parts.set(fdi, { mesh, whole: Float32Array.from(p.array), anchor: middle.clone().addScaledVector(out, 4), out, neck, axis: centre(p, bake, 0.75, 1).sub(neck).normalize(), lower });
@@ -324,7 +320,8 @@ export async function createMouth(host: HTMLElement, pinFor: (fdi: number) => HT
     renderer.setPixelRatio(ratio);
     renderer.setSize(size.x, size.y);
     renderer.render(scene, view);
-    return canvas.toDataURL("image/webp", 0.9);
+    placePins();
+    return canvas.toDataURL("image/webp", 0.82);
   }
 
   function distance() {
@@ -379,7 +376,8 @@ export async function createMouth(host: HTMLElement, pinFor: (fdi: number) => HT
         const { turn = 0, out = 0 } = record?.move ?? {};
         mesh.quaternion.setFromAxisAngle(axis, turn);
         mesh.position.copy(neck).sub(neck.clone().applyAxisAngle(axis, turn)).addScaledVector(outward, out);
-        if (record?.status === "broken") buildCrown(fdi);
+        // Shown broken at once, because still pictures are taken before the first frame.
+        if (record?.status === "broken") { buildCrown(fdi); setShape(mesh, crown!.shapes.broken); }
       }
       lastShape = -1;
       now.shape = goal.shape = 0;
@@ -425,6 +423,23 @@ export async function createMouth(host: HTMLElement, pinFor: (fdi: number) => HT
       });
       pose(now);
       return { url, teeth };
+    },
+    /** One tooth seen from the outside, root included. All share one scale and sit on the same gum line. */
+    toothPicture(fdi: number) {
+      const { mesh, neck, out, lower } = parts.get(fdi)!, rows = 31, columns = 13.5;
+      const middle = new THREE.Box3().setFromObject(mesh).getCenter(new THREE.Vector3()).setY(mesh.localToWorld(neck.clone()).y + (lower ? -4.5 : 4.5));
+      const camera = new THREE.OrthographicCamera(-columns / 2, columns / 2, rows / 2, -rows / 2, 1, 200);
+      camera.position.copy(middle).addScaledVector(out, 80);
+      camera.lookAt(middle);
+      return shoot(Math.round(columns * 14), Math.round(rows * 14), camera, () => {
+        const all = [...parts.values()].map((p) => p.mesh as THREE.Mesh).concat(gums, bones), was = all.map((m) => m.visible), sides = [upperParts.visible, jaw.visible];
+        const tint = (mesh.material.userData as { uTintAmount: THREE.IUniform<number> }).uTintAmount, amount = tint.value, roots = shared.uRoots.value;
+        all.forEach((m) => { m.visible = m === mesh; });
+        upperParts.visible = jaw.visible = true;
+        shared.uRoots.value = 1;
+        tint.value = 0;
+        return () => { all.forEach((m, i) => { m.visible = was[i]; }); [upperParts.visible, jaw.visible] = sides; shared.uRoots.value = roots; tint.value = amount; };
+      });
     },
     zoom(by: number) {
       const away = view.position.clone().sub(controls.target);

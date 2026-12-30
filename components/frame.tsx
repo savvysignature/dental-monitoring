@@ -7,6 +7,7 @@ import { Booking } from "@/components/booking";
 import { useGlide } from "@/components/glide";
 import { Avatar, Icon, type IconName } from "@/components/icon";
 import { usePortal } from "@/components/portal-state";
+import { Sheet } from "@/components/sheet";
 import { patientStatuses } from "@/data/patients";
 
 const pages: { href: string; label: string; icon: IconName }[] = [
@@ -32,6 +33,11 @@ const comingSoon: { title: string; items: { id: string; label: string; icon: Ico
     { id: "staff", label: "Staff and rota", icon: "patients", text: "Manages working hours, leave and who can see what." },
     { id: "reports", label: "Reports", icon: "chart", text: "Shows how the clinic is doing, by week, dentist and treatment." },
   ] },
+];
+
+// The bar along the bottom on phones. Everything else is under More.
+const tabs: { href: string; label: string; icon: IconName }[] = [
+  { href: "/dashboard", label: "Home", icon: "dashboard" }, { href: "/appointments", label: "Diary", icon: "calendar" }, { href: "/review", label: "Scans", icon: "review" }, { href: "/patients", label: "Patients", icon: "patients" },
 ];
 
 /** Soft ribbons behind the glass. */
@@ -85,6 +91,8 @@ export function Frame({ children }: { children: React.ReactNode }) {
   const path = usePathname();
   const { patients, booking, setBooking } = usePortal();
   const [narrow, setNarrow] = useState(false);
+  const [finding, setFinding] = useState(false);
+  const [more, setMore] = useState(false);
   const menu = useGlide<HTMLElement>(`${path}${narrow}`);
   const waiting = patients.filter((p) => p.status !== "ontrack" && p.status !== "waiting");
   const toReview = waiting.filter((p) => p.status === "urgent" || p.status === "review").length;
@@ -125,9 +133,11 @@ export function Frame({ children }: { children: React.ReactNode }) {
       </aside>
 
       <div className="body">
-        <header className="topbar">
+        <header className={finding ? "topbar finding" : "topbar"}>
+          {/^\/patients\/./.test(path) && <Link href="/patients" className="back" aria-label="Back to patients"><Icon name="left" /></Link>}
           <p className="here">{pages.find((p) => path.startsWith(p.href))?.label}</p>
           <Finder key={path} />
+          <button type="button" className="round find" aria-expanded={finding} aria-label="Search" onClick={() => setFinding(!finding)}><Icon name={finding ? "close" : "search"} /></button>
           <button type="button" className="round main" aria-label="New appointment" title="New appointment" onClick={() => setBooking({})}><Icon name="add" /></button>
           <button type="button" className="round" popoverTarget="alerts" aria-label={`Alerts, ${waiting.length} waiting`} title="Alerts"><Icon name="bell" />{waiting.length > 0 && <i />}</button>
           <div id="alerts" popover="auto" className="menu" role="dialog" aria-label="Alerts">
@@ -146,6 +156,19 @@ export function Frame({ children }: { children: React.ReactNode }) {
         </header>
         <main>{children}</main>
       </div>
+      <nav className="tab-bar" aria-label="App">
+        {tabs.map((t) => <Link key={t.href} href={t.href} aria-current={path.startsWith(t.href) ? "page" : undefined}><i><Icon name={t.icon} />{t.href === "/review" && toReview > 0 && <em>{toReview}<span className="sr"> waiting</span></em>}</i>{t.label}</Link>)}
+        <button type="button" aria-current={path.startsWith("/xrays") ? "page" : undefined} onClick={() => setMore(true)}><i><Icon name="more" /></i>More</button>
+      </nav>
+      {more && (
+        <Sheet title="More" onClose={() => setMore(false)}>
+          <div className="who"><Avatar name="Dr Amelia Hart" /><p>Harbour Dental, demo account<b>Dr Amelia Hart</b></p></div>
+          <ul className="cells"><li><Link href="/xrays" onClick={() => setMore(false)}><Icon name="xray" /><b>X-rays</b><Icon name="right" /></Link></li></ul>
+          {comingSoon.map((g) => <section key={g.title}><h3>{g.title}, coming soon</h3><ul className="cells">{g.items.map((c) => <li key={c.id}><Icon name={c.icon} /><p><b>{c.label}</b>{c.text}</p></li>)}</ul></section>)}
+          <ul className="cells"><li><Link href="/login"><Icon name="exit" /><b>Sign out</b></Link></li></ul>
+          <p className="fine">Demo with made-up patients. Not for clinical use.</p>
+        </Sheet>
+      )}
       {booking && <Booking patientId={booking.patientId} onClose={() => setBooking(null)} />}
     </div>
   );

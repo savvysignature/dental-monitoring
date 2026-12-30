@@ -3,8 +3,8 @@
 import { useState } from "react";
 import { Icon } from "@/components/icon";
 import { usePortal } from "@/components/portal-state";
-import { usePhotos } from "@/components/use-photos";
 import type { Patient } from "@/data/patients";
+import { photosOf } from "@/lib/samples";
 
 export function Note({ id, empty, label }: { id: string; empty: string; label: string }) {
   const { notes, setNote } = usePortal();
@@ -28,15 +28,11 @@ export function Note({ id, empty, label }: { id: string; empty: string; label: s
 
 /** The patient's latest photo set, each with its own note. */
 export function Attachments({ patient }: { patient: Patient }) {
-  const { photos, failed } = usePhotos(patient);
-  if (!photos.length) return <p className="quiet" role="status">{failed ? "The photos could not be drawn in this browser." : "Preparing the photos"}</p>;
   return (
     <ul className="files">
-      {photos.map((p) => (
+      {photosOf(patient).map((p) => (
         <li key={p.id}>
-          {/* Drawn in the browser, so there is no file for next/image to serve. */}
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={p.now} alt={`${p.label} view of ${patient.name}’s teeth`} />
+          <img src={p.now} alt={`${p.label} view of ${patient.name}’s teeth`} width="1500" height="900" loading="lazy" decoding="async" />
           <div><Icon name="image" /><div><b>{p.label} view</b><Note id={`${patient.id}/${p.id}`} empty="Add a note" label={`Note for the ${p.label.toLowerCase()} view`} /></div></div>
         </li>
       ))}

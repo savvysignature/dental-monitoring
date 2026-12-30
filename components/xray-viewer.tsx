@@ -5,20 +5,19 @@ import { Icon } from "@/components/icon";
 import { usePanZoom } from "@/components/pan-zoom";
 import { ZoomKeys } from "@/components/workbench";
 import type { Patient } from "@/data/patients";
+import { filmOf, type Film as Picture } from "@/lib/samples";
 import { statusLabels, toothName } from "@/lib/teeth";
-import type { Xray, XrayView } from "@/lib/xray-scene";
 
-const views: { id: XrayView; label: string; text: string }[] = [
+const views: { id: string; label: string; text: string }[] = [
   { id: "panoramic", label: "Panoramic", text: "Whole mouth" }, { id: "right", label: "Bitewing, right", text: "Back teeth" }, { id: "left", label: "Bitewing, left", text: "Back teeth" }, { id: "front", label: "Upper front", text: "Close-up" },
 ];
 type Point = { x: number; y: number };
-type Film = { id: string; label: string; text: string; image?: Xray };
+type Film = { id: string; label: string; text: string; image: Picture };
 
 export function XrayViewer({ patient }: { patient: Patient }) {
   const pz = usePanZoom();
-  const [films, setFilms] = useState<Film[]>(views);
+  const [films, setFilms] = useState<Film[]>(() => views.map((v) => ({ ...v, image: filmOf(patient, v.id) })));
   const [current, setCurrent] = useState("panoramic");
-  const [failed, setFailed] = useState(false);
   const [problem, setProblem] = useState("");
   const [bright, setBright] = useState(100);
   const [contrast, setContrast] = useState(110);
@@ -29,20 +28,6 @@ export function XrayViewer({ patient }: { patient: Patient }) {
   const [tooth, setTooth] = useState(0);
   const urls = useRef<string[]>([]);
 
-  useEffect(() => {
-    let stopped = false;
-    (async () => {
-      const { drawXray } = await import("@/lib/xray-scene");
-      for (const v of views) {
-        const image = await drawXray(patient, v.id);
-        if (stopped) return;
-        setFilms((all) => all.map((f) => (f.id === v.id ? { ...f, image } : f)));
-        await new Promise((r) => setTimeout(r)); // let the page breathe between films
-      }
-    })().catch((error) => { console.error(error); if (!stopped) setFailed(true); });
-    return () => { stopped = true; };
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- a patient's X-rays depend only on who they are
-  }, [patient.id]);
   useEffect(() => { const made = urls.current; return () => made.forEach((u) => URL.revokeObjectURL(u)); }, []);
 
   const film = films.find((f) => f.id === current)!, image = film.image;
@@ -80,15 +65,12 @@ export function XrayViewer({ patient }: { patient: Patient }) {
   return (
     <div className="lightbox">
       <div className={`film-stage ${tool} ${pz.held ? "held" : ""}`} ref={pz.stage} {...pz.on} onClick={measure} onDoubleClick={(e) => { if (tool === "move" && !(e.target as HTMLElement).closest("button, input, label")) pz.zoomBy(2, { x: e.clientX, y: e.clientY }); }}>
-        {image ? (
           <div ref={pz.sheet} className="film-sheet" style={{ aspectRatio: `${image.width} / ${image.height}`, "--ratio": image.width / image.height, ...pz.style } as React.CSSProperties}>
-            {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src={image.url} alt={`${film.label} X-ray of ${patient.name}`} draggable={false} style={{ filter: `brightness(${bright}%) contrast(${contrast}%) invert(${inverted ? 1 : 0})` }} />
             {image.teeth.filter((t) => numbers || t.fdi === tooth).map((t) => <b key={t.fdi} className={t.fdi === tooth ? "chosen" : ""} style={{ left: `${t.x * 100}%`, top: `${t.y * 100}%`, scale: 1 / pz.zoom }}>{t.fdi}</b>)}
             {line.length === 2 && <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><line x1={line[0].x * 100} y1={line[0].y * 100} x2={line[1].x * 100} y2={line[1].y * 100} /></svg>}
             {line.map((p, i) => <i key={i} style={{ left: `${p.x * 100}%`, top: `${p.y * 100}%`, scale: 1 / pz.zoom }} />)}
           </div>
-        ) : <p className="stage-wait" role="status">{failed ? "The sample X-rays could not be drawn in this browser. You can still upload one." : "Developing the X-ray"}</p>}
 
         <div className="float film-tools" role="toolbar" aria-label="X-ray tools" aria-orientation="vertical">
           <button type="button" aria-pressed={tool === "move"} title="Hand: drag to move" onClick={() => setTool("move")}><Icon name="hand" /><span>Hand</span></button>
@@ -110,8 +92,7 @@ export function XrayViewer({ patient }: { patient: Patient }) {
         <div className="reel films">
           {films.map((f) => (
             <button key={f.id} type="button" aria-pressed={current === f.id} onClick={() => show(f.id)}>
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              {f.image ? <img src={f.image.url} alt="" /> : <i />}<span>{f.label}</span>
+              <img src={f.image.url} alt="" loading="lazy" decoding="async" /><span>{f.label}</span>
             </button>
           ))}
           <label><Icon name="upload" /><span>Upload an X-ray</span><input type="file" accept="image/jpeg,image/png,image/webp" onChange={(e) => { upload(e.target.files?.[0]); e.target.value = ""; }} /></label>

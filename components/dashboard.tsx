@@ -2,11 +2,11 @@
 
 import Link from "next/link";
 import { useState } from "react";
+import { AppointmentChart } from "@/components/appointment-chart";
 import { Avatar, Icon } from "@/components/icon";
 import { useGlide } from "@/components/glide";
 import { MonthCard } from "@/components/month-card";
 import { usePortal } from "@/components/portal-state";
-import { ScanChart } from "@/components/scan-chart";
 import { patientStatuses } from "@/data/patients";
 import { slotsPerDay } from "@/lib/clinic";
 
@@ -44,15 +44,15 @@ export function Dashboard() {
         <Figure href="/patients" tone="sun" value={missed} label={missed === 1 ? "patient missing scans" : "patients missing scans"} line="Sending on time" share={1 - missed / patients.length} />
       </div>
 
-      <section className="queue-col" aria-labelledby="queue-title">
+      <section className="card queue-col" aria-labelledby="queue-title">
         <div className="card-head"><div><h2 id="queue-title">Patient queue</h2><p>{waiting.length ? `${waiting.length} waiting for you` : "Everyone is dealt with"}</p></div></div>
-        <div className="pills glide" role="group" aria-label="Show" ref={pills}>{groups.map((g) => <button key={g.id} type="button" aria-pressed={group === g.id} onClick={() => setGroup(g.id)}>{g.label}</button>)}</div>
-        {shown.length === 0 && <p className="card quiet">No one is waiting here.</p>}
+        <div className="pills glide" role="group" aria-label="Show" ref={pills}>{groups.map((g) => <button key={g.id} type="button" aria-pressed={group === g.id} onClick={() => { setGroup(g.id); setOpen(waiting.find((p) => g.id === "all" || (g.id === "scans") === isScan(p.status))?.id ?? null); }}>{g.label}</button>)}</div>
+        {shown.length === 0 && <p className="quiet">No one is waiting here.</p>}
         <ul>
           {shown.map((p) => (
             <li key={p.id} className={`ticket ${p.status}`}>
               <button type="button" aria-expanded={open === p.id} onClick={() => setOpen(open === p.id ? null : p.id)}>
-                <Avatar name={p.name} /><span><b>{p.name}</b>{p.treatment}</span><span className="status">{patientStatuses.find((s) => s.id === p.status)?.label}</span>
+                <Avatar name={p.name} /><span><b>{p.name}</b>{open === p.id ? p.treatment : p.reason}</span><span className="status">{patientStatuses.find((s) => s.id === p.status)?.label}</span>
               </button>
               {open === p.id && (
                 <div>
@@ -70,7 +70,7 @@ export function Dashboard() {
       </section>
 
       <MonthCard />
-      <ScanChart />
+      <AppointmentChart />
     </div>
   );
 }

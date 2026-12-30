@@ -7,10 +7,10 @@ import { Segments } from "@/components/mouth-3d";
 import { usePanZoom } from "@/components/pan-zoom";
 import { usePortal, type Decision } from "@/components/portal-state";
 import { Relief3D } from "@/components/relief-3d";
-import { usePhotos, type Photo } from "@/components/use-photos";
 import { PatientStrip, ZoomKeys } from "@/components/workbench";
 import { patients as samples, type Patient } from "@/data/patients";
 import { progress } from "@/lib/clinic";
+import { photosOf, type Photo } from "@/lib/samples";
 import type { Source } from "@/lib/relief-scene";
 import { statusLabels, toothName } from "@/lib/teeth";
 
@@ -62,7 +62,7 @@ export function ScanReview({ start, upload }: { start?: string; upload: boolean 
 }
 
 function Desk({ patient, askUpload, onSend }: { patient: Patient; askUpload: boolean; onSend: (d: Decision) => void }) {
-  const { photos: shots, failed } = usePhotos(patient);
+  const shots = photosOf(patient);
   const pz = usePanZoom();
   const [uploads, setUploads] = useState<Upload[]>([]);
   // Open on the photo that shows the tooth in question: back teeth are only visible from the side.
@@ -96,7 +96,8 @@ function Desk({ patient, askUpload, onSend }: { patient: Patient; askUpload: boo
     let stopped = false;
     loadImage(shot.now).then((image) => { if (!stopped) setSource({ kind: "photo", image }); }).catch(() => setProblem("That photo could not be opened."));
     return () => { stopped = true; };
-  }, [shown, shot]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the same address always means the same photo
+  }, [shown, shot?.id, shot?.now]);
 
   const add = useCallback(async (files: FileList | File[]) => {
     setProblem("");
@@ -144,15 +145,13 @@ function Desk({ patient, askUpload, onSend }: { patient: Patient; askUpload: boo
       <section className={over ? "card studio dropping" : "card studio"} aria-label={`Photos of ${patient.name}`}
         onDragOver={(e) => { e.preventDefault(); setOver(true); }} onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setOver(false); }} onDrop={(e) => { e.preventDefault(); setOver(false); add(e.dataTransfer.files); }}>
         <div className={`photo-stage ${shown} ${pz.held ? "held" : ""}`} ref={pz.stage} {...(shown === "3d" ? {} : pz.on)}>
-          {!shot ? <p className="stage-wait" role="status">{failed ? "The sample photos could not be drawn. You can still add your own." : "Preparing the photos"}</p>
+          {!shot ? <p className="stage-wait" role="status">Choose a photo below</p>
             : shown === "3d" ? source && <Relief3D source={source} name={shot.label} />
             : (
               <div className="photo-sheet" ref={pz.sheet} style={pz.style}>
-                {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img src={shot.now} alt={`${shot.label} photo, today`} draggable={false} style={{ filter: `brightness(${bright}%)` }} />
                 {shown === "compare" && (
                   <>
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img src={shot.before} alt={`${shot.label} photo, first scan`} draggable={false} style={{ clipPath: `inset(0 ${100 - split}% 0 0)`, filter: `brightness(${bright}%)` }} />
                     <div className="divide" role="slider" tabIndex={0} aria-label="Slide between the first scan and today" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(split)} style={{ left: `${split}%`, "--back": 1 / pz.zoom } as React.CSSProperties}
                       onPointerDown={(e) => { slide.current = true; e.currentTarget.setPointerCapture(e.pointerId); }} onPointerMove={(e) => { if (slide.current) slideTo(e.clientX); }} onPointerUp={() => { slide.current = false; }} onPointerCancel={() => { slide.current = false; }}
@@ -184,7 +183,6 @@ function Desk({ patient, askUpload, onSend }: { patient: Patient; askUpload: boo
         <div className="reel">
           {all.map((s) => (
             <button key={s.id} type="button" aria-pressed={current === s.id} onClick={() => show(s.id)}>
-              {/* eslint-disable-next-line @next/next/no-img-element */}
               {s.now ? <img src={s.now} alt="" /> : <i><Icon name="cube" /></i>}<span>{s.label}</span>
             </button>
           ))}
@@ -217,7 +215,7 @@ function Desk({ patient, askUpload, onSend }: { patient: Patient; askUpload: boo
         ) : checks.length > 0 && (
           <section>
             <h3>Teeth to check</h3>
-            <ul className="finds">{checks.map((c) => <li key={c.fdi}><button type="button" aria-pressed={tooth === c.fdi} disabled={!shots.length} onClick={() => lookAt(c.fdi)}><b className={c.status}>{c.fdi}</b><span><strong>{c.label ?? statusLabels[c.status]}</strong>{toothName(c.fdi)}</span><Icon name="right" /></button></li>)}</ul>
+            <ul className="finds">{checks.map((c) => <li key={c.fdi}><button type="button" aria-pressed={tooth === c.fdi} onClick={() => lookAt(c.fdi)}><b className={c.status}>{c.fdi}</b><span><strong>{c.label ?? statusLabels[c.status]}</strong>{toothName(c.fdi)}</span><Icon name="right" /></button></li>)}</ul>
           </section>
         )}
 

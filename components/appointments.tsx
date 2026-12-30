@@ -1,20 +1,20 @@
 "use client";
 
-import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { Attachments } from "@/components/attachments";
-import { Booking, Modal } from "@/components/booking";
-import { Avatar, Icon, type IconName } from "@/components/icon";
+import { AppointmentDetails } from "@/components/appointment-details";
+import { Agenda, MonthView, WeekStrip, WeekView } from "@/components/calendar-views";
+import { Avatar, Icon } from "@/components/icon";
+import { Segments } from "@/components/mouth-3d";
 import { usePortal } from "@/components/portal-state";
-import { appointmentStatuses, dentists, type Appointment, type AppointmentStatus } from "@/data/appointments";
-import { details } from "@/data/details";
-import { addDays, breakFrom, clash, breakTo, clock, closes, formatDay, opens, span } from "@/lib/clinic";
+import { appointmentStatuses, dentists, type Appointment } from "@/data/appointments";
+import { addDays, breakFrom, breakTo, clash, clock, closes, daysFrom, formatDay, mondayOf, opens, span } from "@/lib/clinic";
 
 const HOUR = 100; // pixels
 const hours = Array.from({ length: closes - opens + 1 }, (_, i) => opens + i);
 
 export function Appointments({ start }: { start: number }) {
   const { appointments, today, setBooking, saveAppointment, say } = usePortal();
+  const [view, setView] = useState<"day" | "week" | "month">("day");
   const [day, setDay] = useState(start);
   const [who, setWho] = useState("");
   const [chosen, setChosen] = useState<string | null>(null);
@@ -29,7 +29,16 @@ export function Appointments({ start }: { start: number }) {
   }, []);
   if (!today) return null;
 
-  const listed = appointments.filter((a) => a.day === day);
+  const date = addDays(today, day), monday = mondayOf(date), sunday = addDays(monday, 6);
+  const seen = who ? appointments.filter((a) => a.dentist === who) : appointments;
+  const listed = seen.filter((a) => a.day === day);
+  const from = view === "day" ? day : daysFrom(today, view === "week" ? monday : new Date(date.getFullYear(), date.getMonth(), 1));
+  const to = view === "day" ? day : daysFrom(today, view === "week" ? sunday : new Date(date.getFullYear(), date.getMonth() + 1, 0));
+  const count = seen.filter((a) => a.day >= from && a.day <= to && a.status !== "cancelled").length;
+  const title = view === "day" ? formatDay(date) : view === "month" ? date.toLocaleDateString("en-GB", { month: "long", year: "numeric" }) : `${monday.getDate()}${monday.getMonth() === sunday.getMonth() ? "" : ` ${monday.toLocaleDateString("en-GB", { month: "short" })}`} to ${sunday.getDate()} ${sunday.toLocaleDateString("en-GB", { month: "short" })}`;
+  // Months step to the first day, so the 31st never skips a short month.
+  const step = (by: number) => setDay(view === "month" ? daysFrom(today, new Date(date.getFullYear(), date.getMonth() + by, 1)) : day + by * (view === "week" ? 7 : 1));
+  const openDay = (next: number) => { setDay(next); setView("day"); };
   const staff = dentists.filter((d) => !who || d.id === who);
   const appointment = appointments.find((a) => a.id === chosen);
 
@@ -59,19 +68,23 @@ export function Appointments({ start }: { start: number }) {
   return (
     <div className="card diary">
       <div className="diary-bar">
-        <p><b>{listed.filter((a) => a.status !== "cancelled").length}</b> appointments<span>Drag a booked one to move it</span></p>
+        <Segments label="View" value={view} onChange={setView} options={[{ id: "day", label: "Day" }, { id: "week", label: "Week" }, { id: "month", label: "Month" }]} />
         <div className="diary-day">
-          <button type="button" className="ghost" disabled={day === 0} onClick={() => setDay(0)}>Today</button>
-          <button type="button" className="square" aria-label="Previous day" onClick={() => setDay(day - 1)}><Icon name="left" /></button>
-          <h1>{formatDay(addDays(today, day))}</h1>
-          <button type="button" className="square" aria-label="Next day" onClick={() => setDay(day + 1)}><Icon name="right" /></button>
+          <button type="button" className="square" aria-label={`Previous ${view}`} onClick={() => step(-1)}><Icon name="left" /></button>
+          <h1 aria-live="polite">{title}<span>{count} {count === 1 ? "appointment" : "appointments"}</span></h1>
+          <button type="button" className="square" aria-label={`Next ${view}`} onClick={() => step(1)}><Icon name="right" /></button>
+          <button type="button" className="ghost" disabled={from <= 0 && to >= 0} onClick={() => setDay(0)}>Today</button>
         </div>
         <div className="diary-end">
           <select aria-label="Show diary for" value={who} onChange={(e) => setWho(e.target.value)}><option value="">Everyone</option>{dentists.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}</select>
           <button type="button" className="button" onClick={() => setBooking({})}><Icon name="add" />New appointment</button>
         </div>
       </div>
-      <div className="diary-scroll" tabIndex={0} role="region" aria-label="Diary">
+      {view !== "day" && <ul className="legend diary-key">{Object.entries(appointmentStatuses).map(([id, label]) => <li key={id} className={id}>{label}</li>)}</ul>}
+      {view === "week" && <WeekView today={today} appointments={seen} day={day} onDay={openDay} onOpen={setChosen} />}
+      {view === "month" && <MonthView today={today} appointments={seen} day={day} onDay={setDay} onOpen={setChosen} onOpenDay={() => setView("day")} onAdd={() => setBooking({})} />}
+      {view === "day" && <><WeekStrip today={today} appointments={seen} day={day} onDay={setDay} /><div className="phone-only"><Agenda list={listed} onOpen={setChosen} /></div>
+      <div className="diary-scroll wide-only" tabIndex={0} role="region" aria-label="Diary">
         <div className="diary-grid" ref={columns} onPointerMove={follow} onPointerUp={drop} onPointerCancel={() => { grab.current = null; setDrag(null); }} style={{ gridTemplateColumns: `4.5rem repeat(${staff.length}, minmax(14rem, 1fr))` }}>
           <span />
           {staff.map((d) => <div key={d.id} className="diary-head"><Avatar name={d.name} /><p><b>{d.name}</b>{d.role}, {listed.filter((a) => a.dentist === d.id && a.status !== "cancelled").length} booked</p></div>)}
@@ -90,62 +103,8 @@ export function Appointments({ start }: { start: number }) {
           ))}
           {day === 0 && now !== null && now > opens && now < closes && <div className="now-line" style={{ top: `calc(4.5rem + ${(now - opens) * HOUR}px)` }}><span>{clock(now)}</span></div>}
         </div>
-      </div>
-      {appointment && <Details appointment={appointment} today={today} onClose={() => setChosen(null)} />}
+      </div></>}
+      {appointment && <AppointmentDetails key={appointment.id} appointment={appointment} today={today} onClose={() => setChosen(null)} />}
     </div>
-  );
-}
-
-const panes: { id: "habits" | "photos" | "steps"; label: string; icon: IconName }[] = [
-  { id: "habits", label: "Health and habits", icon: "note" }, { id: "photos", label: "Photos", icon: "image" }, { id: "steps", label: "Next steps", icon: "calendar" },
-];
-
-function Details({ appointment: a, today, onClose }: { appointment: Appointment; today: Date; onClose: () => void }) {
-  const { patients, saveAppointment } = usePortal();
-  const [pane, setPane] = useState<(typeof panes)[number]["id"]>("habits");
-  const [moving, setMoving] = useState(false);
-  const patient = patients.find((p) => p.id === a.patientId), more = a.patientId ? details[a.patientId] : undefined;
-  const dentist = dentists.find((d) => d.id === a.dentist)!;
-  if (moving) return <Booking moving={a} onClose={() => setMoving(false)} />;
-
-  return (
-    <Modal title={`Appointment ${a.id}`} className={patient ? "drawer" : "drawer single"} onClose={onClose}>
-      {patient && more && (
-        <div className="drawer-left">
-          <h2>{panes.find((p) => p.id === pane)!.label}</h2>
-          <div className="drawer-pane">
-            {pane === "habits" && <ol className="answers">{[...more.medical, ...more.habits].map((x) => <li key={x.q}><p>{x.q}<b>{x.a}</b></p></li>)}</ol>}
-            {pane === "photos" && <Attachments patient={patient} />}
-            {pane === "steps" && <ol className="track">{patient.steps.map((s) => <li key={s.what}><b>{s.what}</b><span className={`tag ${s.when.toLowerCase()}`}>{s.when}</span></li>)}</ol>}
-          </div>
-          <div className="drawer-rail" role="group" aria-label="Show">{panes.map((p) => <button key={p.id} type="button" aria-pressed={pane === p.id} aria-label={p.label} title={p.label} onClick={() => setPane(p.id)}><Icon name={p.icon} /></button>)}</div>
-        </div>
-      )}
-      <div className="drawer-right">
-        <div className="modal-head"><h2><span>Appointment</span> {a.id}</h2><button type="button" className="square" aria-label="Close" onClick={onClose}><Icon name="close" /></button></div>
-        <div className="drawer-body">
-          <div className="who">
-            <Avatar name={a.name} /><p>Patient<b>{a.name}</b></p>
-            <label>Status<select value={a.status} onChange={(e) => saveAppointment({ ...a, status: e.target.value as AppointmentStatus })}>{Object.entries(appointmentStatuses).map(([id, label]) => <option key={id} value={id}>{label}</option>)}</select></label>
-          </div>
-          <ul className="trio">
-            <li><Icon name="tooth" /><p>Treatment<b>{a.treatment}</b></p></li>
-            <li><Icon name="clock" /><p>Date and time<b>{formatDay(addDays(today, a.day))}, {span(a)}</b></p></li>
-            <li><Icon name="person" /><p>With<b>{dentist.name}</b></p></li>
-          </ul>
-          {patient && more ? (
-            <>
-              <h3>General information</h3>
-              <dl className="facts"><div><dt>Phone</dt><dd>{more.phone}</dd></div><div><dt>Email</dt><dd>{more.email}</dd></div><div><dt>Age</dt><dd>{patient.age}</dd></div><div><dt>Address</dt><dd>{more.address}</dd></div><div><dt>Current treatment</dt><dd>{patient.treatment}</dd></div><div><dt>Stage</dt><dd>{patient.stage}</dd></div></dl>
-              <Link href={`/patients/${patient.id}`}>Open full record</Link>
-            </>
-          ) : <p className="quiet">This sample patient has no full record in the demo.</p>}
-        </div>
-        <div className="drawer-foot">
-          <button type="button" className="ghost danger" disabled={a.status === "cancelled"} onClick={() => saveAppointment({ ...a, status: "cancelled" })}>Cancel appointment</button>
-          <button type="button" className="ghost" onClick={() => setMoving(true)}>Move to another time</button>
-        </div>
-      </div>
-    </Modal>
   );
 }

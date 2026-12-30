@@ -11,7 +11,9 @@ npm install
 npm run dev
 ```
 
-Then open http://localhost:3000. Run the checks with `npm test`.
+Then open http://localhost:3000. For a client meeting use `npm run build && npm start`, which is much faster than `npm run dev`.
+
+Run the checks with `npm test`.
 
 ## Structure
 
@@ -19,7 +21,7 @@ Then open http://localhost:3000. Run the checks with `npm test`.
 |---|---|
 | `app/login` | Demo sign-in. It protects nothing, so add real sign-in before any real data |
 | `app/(portal)/dashboard` | Patients who need attention |
-| `app/(portal)/appointments` | Day diary, appointment details, drag to move |
+| `app/(portal)/appointments` | Day, week and month diary, booking and details side panels |
 | `app/(portal)/xrays` | X-ray viewer |
 | `app/(portal)/patients` | Patient list and record: photos, 3D model, X-rays, tooth chart |
 | `app/(portal)/review` | Scan review: compare, mark, upload, photo to 3D, decide |
@@ -28,9 +30,10 @@ Then open http://localhost:3000. Run the checks with `npm test`.
 | `lib` | Shared logic |
 | `data` | Made-up patients, contact details and appointments |
 | `scripts/build-teeth.mjs` | Prepares the 3D teeth model from the BodyParts3D files |
+| `scripts/save-samples.mjs` | Redraws the sample pictures, with `app/bake` (development only) |
 | `public/models` | 3D teeth model and its licence (CC BY-SA 2.1 JP, credit required) |
 | `public/images` | Photos used in the interface, with credits |
-| `public/samples` | Sample photos, STL files and X-rays we have permission to use |
+| `public/samples` | Computer-drawn sample photos, X-rays and tooth pictures |
 
 ## Branches
 

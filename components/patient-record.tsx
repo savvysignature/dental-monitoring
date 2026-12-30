@@ -86,7 +86,7 @@ export function PatientRecord({ id, start }: { id: string; start?: string }) {
         )}
         {shown === "model" && <div className="with-side"><Mouth3D teeth={patient.teeth} selected={tooth} onSelect={setTooth} command={command} /><Assistant patient={patient} onCommand={(c) => setCommand({ ...c })} /></div>}
         {shown === "xrays" && <XrayViewer patient={patient} />}
-        {shown === "chart" && <div className="tile"><ToothChart teeth={patient.teeth} /></div>}
+        {shown === "chart" && <ToothChart patient={patient} onShow={(next, fdi) => { setTooth(fdi); if (next === "model") setCommand({ tooth: fdi }); setTab(tabs.findIndex((t) => t.id === next)); }} />}
       </div>
     </div>
   );

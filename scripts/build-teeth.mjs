@@ -1,5 +1,8 @@
 // Turns the BodyParts3D STL files into public/models/teeth.glb.
 // Usage: node scripts/build-teeth.mjs <folder with FMA*.stl>
+// Then make it small enough for the web (4.1 MB to 0.7 MB), in this order:
+//   npx @gltf-transform/cli simplify <in> <out> --ratio 0.45 --error 0.0006
+//   npx @gltf-transform/cli meshopt <in> <out> --level high
 // Bakes two things the viewer needs: soft shading, and how far apart the bite surfaces are.
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";

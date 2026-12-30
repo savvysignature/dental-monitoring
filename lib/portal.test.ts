@@ -4,7 +4,7 @@ import { appointments } from "../data/appointments.ts";
 import { details } from "../data/details.ts";
 import { patients } from "../data/patients.ts";
 import { answer, questions } from "./assistant.ts";
-import { addDays, clash, dayLoad, monthGrid, progress, slotsPerDay } from "./clinic.ts";
+import { addDays, clash, dayLoad, fillDiary, mondayOf, monthGrid, progress, slotsPerDay } from "./clinic.ts";
 import { heights } from "./relief.ts";
 
 const lina = patients.find((p) => p.id === "lina-moreau")!, maya = patients.find((p) => p.id === "maya-lindqvist")!;
@@ -54,7 +54,7 @@ test("the month view starts on Monday and never overfills a day", () => {
   assert.equal(grid.filter(Boolean).length, 31);
   assert.equal(grid.length % 7, 0);
   const today = new Date(2026, 11, 30);
-  for (let d = -60; d < 60; d++) { const l = dayLoad(addDays(today, d), today, appointments); assert.ok(l.booked >= 0 && l.booked <= slotsPerDay, String(d)); }
+  for (let d = -60; d < 60; d++) { const l = dayLoad(addDays(today, d), today, fillDiary(today, appointments)); assert.ok(l.booked >= 0 && l.booked <= slotsPerDay, String(d)); }
 });
 
 test("every sample patient has contact details", () => {
@@ -64,4 +64,23 @@ test("every sample patient has contact details", () => {
 test("treatment progress reads the stage text", () => {
   assert.equal(progress("Month 8 of 16"), 0.5);
   assert.equal(progress("Records taken"), null);
+});
+
+test("the filled diary keeps written appointments, rests on Sundays and never double-books", () => {
+  const today = new Date(2026, 11, 30), diary = fillDiary(today, appointments);
+  assert.deepEqual(diary.slice(0, appointments.length), appointments);
+  assert.deepEqual(diary, fillDiary(today, appointments), "the same every time");
+  assert.equal(new Set(diary.map((a) => a.id)).size, diary.length);
+  for (let d = -70; d <= 100; d++) {
+    const day = diary.filter((a) => a.day === d);
+    if (addDays(today, d).getDay() === 0) assert.equal(day.length, appointments.filter((a) => a.day === d).length, `Sunday ${d}`);
+    else assert.ok(day.some((a) => a.status !== "cancelled"), `empty ${d}`);
+    for (const a of day) if (a.status !== "cancelled") assert.equal(clash(day, a), "", a.id);
+    if (d !== 0) assert.equal(new Set(day.map((a) => a.name)).size, day.length, `someone comes twice on day ${d}`);
+  }
+});
+
+test("weeks start on Monday, on a Sunday too", () => {
+  assert.equal(mondayOf(new Date(2026, 11, 30)).getDate(), 28);
+  assert.equal(mondayOf(new Date(2026, 11, 27)).getDate(), 21);
 });

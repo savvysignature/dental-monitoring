@@ -22,7 +22,7 @@ export function MonthCard() {
   return (
     <section className="card month" aria-labelledby="month-title">
       <div className="card-head">
-        <div><h2 id="month-title">Appointments</h2><p>{first.toLocaleDateString("en-GB", { month: "long", year: "numeric" })}</p></div>
+        <div><h2 id="month-title">Calendar</h2><p>{first.toLocaleDateString("en-GB", { month: "long", year: "numeric" })}</p></div>
         <div className="arrows"><button type="button" className="square" aria-label="Previous month" onClick={() => move(-1)}><Icon name="left" /></button><button type="button" className="square" aria-label="Next month" onClick={() => move(1)}><Icon name="right" /></button></div>
       </div>
       <div className="month-days">
@@ -33,7 +33,7 @@ export function MonthCard() {
           const tone = day.closed ? "shut" : day.days < 0 ? "past" : full > 0.5 ? "busy" : "open";
           return (
             <button key={date.getTime()} type="button" className={`${tone} ${day.days === 0 ? "today" : ""}`} aria-pressed={picked === date.getTime()}
-              aria-label={`${formatDay(date)}, ${day.closed ? "closed" : `${day.booked} of ${slotsPerDay} slots booked`}`} onClick={() => setPicked(picked === date.getTime() ? null : date.getTime())}>
+              aria-label={`${formatDay(date)}, ${day.closed ? "closed" : `${day.count} appointments`}`} onClick={() => setPicked(picked === date.getTime() ? null : date.getTime())}>
               {date.getDate()}
             </button>
           );
@@ -44,9 +44,9 @@ export function MonthCard() {
             <div><b>{formatDay(chosen)}</b><button type="button" aria-label="Close" onClick={() => setPicked(null)}><Icon name="close" /></button></div>
             {load.closed ? <p>The clinic is closed.</p> : (
               <>
-                <p><strong>{load.booked}</strong> of {slotsPerDay} slots booked</p>
+                <p><strong>{load.count}</strong> {load.count === 1 ? "appointment" : "appointments"}</p>
                 <div className="bar"><i style={{ width: `${(load.booked / slotsPerDay) * 100}%` }} /></div>
-                <ul><li>Free<b>{slotsPerDay - load.booked}</b></li><li>Cancelled<b>{load.cancelled}</b></li></ul>
+                <ul><li>Free half hours<b>{slotsPerDay - load.booked}</b></li><li>Cancelled<b>{load.cancelled}</b></li></ul>
                 {Math.abs(load.days) < 60 && <Link className="button" href={`/appointments?day=${load.days}`}>Open this day</Link>}
               </>
             )}

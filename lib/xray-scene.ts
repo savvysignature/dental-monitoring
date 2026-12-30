@@ -1,6 +1,6 @@
 import * as THREE from "three";
-import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import type { Patient } from "@/data/patients";
+import { loadTeeth } from "@/lib/teeth-model";
 
 export type XrayView = "panoramic" | "right" | "left" | "front";
 export type Xray = { url: string; width: number; height: number; /** mm across one image width */ mm: number; teeth: { fdi: number; x: number; y: number }[] };
@@ -24,19 +24,8 @@ function unrolled(p: THREE.Vector3) {
   return { x, y: p.y + x * x * 0.0013 };
 }
 
-let loading: Promise<Map<string, THREE.BufferGeometry>> | null = null;
 let renderer: THREE.WebGLRenderer | null = null;
 const done = new Map<string, Promise<Xray>>();
-
-function load() {
-  loading ??= new GLTFLoader().loadAsync("/models/teeth.glb").then((gltf) => {
-    const parts = new Map<string, THREE.BufferGeometry>();
-    for (const mesh of gltf.scene.children as THREE.Mesh[]) { mesh.geometry.computeVertexNormals(); parts.set(mesh.name, mesh.geometry); }
-    return parts;
-  });
-  loading.catch(() => { loading = null; });
-  return loading;
-}
 
 /** Moves each point of a shape. Only positions matter for an X-ray. */
 function reshape(from: THREE.BufferGeometry, move: (p: THREE.Vector3, normal: THREE.Vector3, height: number) => void) {
@@ -68,7 +57,7 @@ export function drawXray(patient: Patient, view: XrayView): Promise<Xray> {
   const key = `${patient.id}-${view}`;
   let film = done.get(key);
   if (!film) {
-    film = load().then((parts) => expose(parts, patient, view));
+    film = loadTeeth().then(({ parts }) => expose(parts, patient, view));
     film.catch(() => done.delete(key));
     done.set(key, film);
   }
@@ -183,5 +172,5 @@ function expose(parts: Map<string, THREE.BufferGeometry>, patient: Patient, view
     picture.data.set([shade * 0.97, shade * 0.99, shade * 1.02, 255], to);
   }
   pen.putImageData(picture, 0, 0);
-  return { url: canvas.toDataURL("image/webp", 0.92), width, height, mm: x1 - x0, teeth: teeth.filter((t) => t.x > 0.02 && t.x < 0.98 && t.y > 0.02 && t.y < 0.98) };
+  return { url: canvas.toDataURL("image/webp", 0.8), width, height, mm: x1 - x0, teeth: teeth.filter((t) => t.x > 0.02 && t.x < 0.98 && t.y > 0.02 && t.y < 0.98) };
 }

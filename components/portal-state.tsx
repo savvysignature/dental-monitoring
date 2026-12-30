@@ -1,9 +1,10 @@
 "use client";
 
-import { createContext, useContext, useEffect, useState, useSyncExternalStore } from "react";
+import { createContext, useContext, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { appointments as diary, type Appointment } from "@/data/appointments";
 import { details } from "@/data/details";
 import { patients, type Patient } from "@/data/patients";
+import { fillDiary } from "@/lib/clinic";
 
 export type Decision = { status: "ontrack" | "waiting"; label: string; message: string };
 
@@ -31,7 +32,7 @@ const midnight = () => new Date().setHours(0, 0, 0, 0);
 /** Changes last until the page is reloaded, so every demo starts fresh. */
 export function PortalState({ children }: { children: React.ReactNode }) {
   const [decisions, setDecisions] = useState<Record<string, Decision>>({});
-  const [appointments, setAppointments] = useState(diary);
+  const [changes, setChanges] = useState<Record<string, Appointment>>({});
   const [notes, setNotes] = useState<Record<string, string>>(() => Object.fromEntries(Object.entries(details).map(([id, d]) => [id, d.note])));
   const [booking, setBooking] = useState<Portal["booking"]>(null);
   const [message, setMessage] = useState<{ text: string; undo?: () => void } | null>(null);
@@ -41,6 +42,11 @@ export function PortalState({ children }: { children: React.ReactNode }) {
     return () => clearTimeout(timer);
   }, [message]);
   const time = useSyncExternalStore(never, midnight, () => 0);
+  const filled = useMemo(() => (time ? fillDiary(new Date(time), diary) : diary), [time]);
+  const appointments = useMemo(() => {
+    const known = new Set(filled.map((a) => a.id));
+    return [...filled.map((a) => changes[a.id] ?? a), ...Object.values(changes).filter((a) => !known.has(a.id))];
+  }, [filled, changes]);
   const current = patients.map((p) => {
     const d = decisions[p.id];
     return d ? { ...p, status: d.status, reason: d.label, timeline: [{ when: "Just now", what: `${d.label}. Message: “${d.message}”` }, ...p.timeline] } : p;
@@ -48,7 +54,7 @@ export function PortalState({ children }: { children: React.ReactNode }) {
   return (
     <Context value={{
       patients: current, decided: Object.keys(decisions).length, decide: (id, d) => setDecisions((all) => ({ ...all, [id]: d })),
-      appointments, saveAppointment: (a) => setAppointments((all) => (all.some((x) => x.id === a.id) ? all.map((x) => (x.id === a.id ? a : x)) : [...all, a])),
+      appointments, saveAppointment: (a) => setChanges((all) => ({ ...all, [a.id]: a })),
       notes, setNote: (key, text) => setNotes((all) => ({ ...all, [key]: text })),
       today: time ? new Date(time) : null, booking, setBooking, say: (text, undo) => setMessage({ text, undo }),
     }}>

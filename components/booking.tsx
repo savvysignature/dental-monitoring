@@ -1,61 +1,76 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-import { Icon } from "@/components/icon";
+import { useState } from "react";
+import { Avatar, Icon } from "@/components/icon";
 import { usePortal } from "@/components/portal-state";
+import { Sheet } from "@/components/sheet";
 import { dentists, treatments, type Appointment } from "@/data/appointments";
-import { addDays, breakFrom, clash, clock, closes, formatDay, opens } from "@/lib/clinic";
+import { addDays, breakFrom, breakTo, clash, clock, closes, formatDay, opens } from "@/lib/clinic";
 
-const times = Array.from({ length: (closes - opens) * 2 }, (_, i) => opens + i / 2).filter((t) => t < breakFrom || t >= breakFrom + 1);
+const times = Array.from({ length: (closes - opens) * 2 }, (_, i) => opens + i / 2);
 
-/** Opens as a real dialog, so focus stays inside and Escape closes it. */
-export function Modal({ title, className = "", onClose, children }: { title: string; className?: string; onClose: () => void; children: React.ReactNode }) {
-  const box = useRef<HTMLDialogElement>(null);
-  useEffect(() => { const d = box.current!; d.showModal(); return () => d.close(); }, []);
-  return (
-    <dialog ref={box} className={`modal ${className}`} aria-label={title} onCancel={(e) => { e.preventDefault(); onClose(); }} onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
-      <div>{children}</div>
-    </dialog>
-  );
-}
-
-/** Makes a new appointment, or moves an existing one. */
-export function Booking({ patientId, moving, onClose }: { patientId?: string; moving?: Appointment; onClose: () => void }) {
+/** Books a new appointment. "from" copies one, and "moving" changes its time instead of adding another. */
+export function Booking({ patientId, from, moving = false, onClose }: { patientId?: string; from?: Appointment; moving?: boolean; onClose: () => void }) {
   const { patients, appointments, saveAppointment, today } = usePortal();
-  const [who, setWho] = useState(moving?.patientId ?? patientId ?? patients[0].id);
-  const [treatment, setTreatment] = useState(moving?.treatment ?? treatments[0]);
-  const [dentist, setDentist] = useState(moving?.dentist ?? dentists[0].id);
-  const [day, setDay] = useState(Math.max(0, moving?.day ?? 1));
-  const [start, setStart] = useState(moving?.start ?? 9);
-  const [saved, setSaved] = useState(false);
+  const [who, setWho] = useState(from?.patientId ?? patientId ?? patients[0].id);
+  const [treatment, setTreatment] = useState(from?.treatment ?? treatments[0]);
+  const [dentist, setDentist] = useState(from?.dentist ?? dentists[0].id);
+  const [day, setDay] = useState<number | null>(from && moving && from.day >= 0 ? from.day : null);
+  const [start, setStart] = useState(from?.start ?? opens);
+  const [saved, setSaved] = useState<Appointment | null>(null);
   if (!today) return null;
 
-  const id = moving?.id ?? `A-${1100 + appointments.length}`;
-  const wanted: Appointment = { id, patientId: moving ? moving.patientId : who, name: moving?.name ?? patients.find((p) => p.id === who)!.name, treatment, dentist, day, start, length: moving?.length ?? 0.5, status: "booked" };
-  const problem = clash(appointments, wanted);
+  const days = Array.from({ length: 21 }, (_, d) => d).filter((d) => addDays(today, d).getDay() !== 0 || d === day);
+  const on = day ?? days.find((d) => d > 0)!;
+  const draft: Appointment = {
+    id: moving && from ? from.id : `N-${appointments.length + 1}`, patientId: from ? from.patientId : who, name: from?.name ?? patients.find((p) => p.id === who)!.name,
+    treatment, dentist, day: on, start, length: from?.length ?? 0.5, status: "booked",
+  };
+  const offered = moving && from && !times.includes(from.start) ? [...times, from.start].sort((a, b) => a - b) : times;
+  const free = offered.filter((t) => !clash(appointments, { ...draft, start: t }));
+  const at = free.includes(start) ? start : free[0];
   const person = dentists.find((d) => d.id === dentist)!;
+  const title = moving ? "Move appointment" : "New appointment";
 
-  return (
-    <Modal title={moving ? "Move appointment" : "New appointment"} onClose={onClose}>
-      <div className="modal-head"><h2>{moving ? `Move ${moving.name}` : "New appointment"}</h2><button type="button" className="square" aria-label="Close" onClick={onClose}><Icon name="close" /></button></div>
-      {saved ? (
+  if (saved) {
+    return (
+      <Sheet title={title} onClose={onClose} foot={<button type="button" className="button wide" onClick={onClose}>Done</button>}>
         <div className="booked" role="status">
           <span><Icon name="check" /></span>
           <h3>{moving ? "Appointment moved" : "Appointment booked"}</h3>
-          <p>{wanted.name}, {treatment.toLowerCase()} with {person.name} on {formatDay(addDays(today, day))} at {clock(start)}.</p>
-          <button type="button" className="button" onClick={onClose}>Done</button>
+          <p>{saved.name}, {saved.treatment.toLowerCase()} with {person.name} on {formatDay(addDays(today, saved.day))} at {clock(saved.start)}.</p>
         </div>
-      ) : (
-        <form className="fields" onSubmit={(e) => { e.preventDefault(); if (!problem) { saveAppointment(wanted); setSaved(true); } }}>
-          {!moving && <label className="full">Patient<select value={who} onChange={(e) => setWho(e.target.value)}>{patients.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></label>}
-          <label>Treatment<select value={treatment} onChange={(e) => setTreatment(e.target.value)}>{treatments.map((t) => <option key={t}>{t}</option>)}</select></label>
-          <label>With<select value={dentist} onChange={(e) => setDentist(e.target.value)}>{dentists.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}</select></label>
-          <label>Day<select value={day} onChange={(e) => setDay(Number(e.target.value))}>{Array.from({ length: 21 }, (_, d) => <option key={d} value={d}>{d === 0 ? "Today, " : ""}{formatDay(addDays(today, d))}</option>)}</select></label>
-          <label>Time<select value={start} onChange={(e) => setStart(Number(e.target.value))}>{(times.includes(start) ? times : [...times, start].sort((a, b) => a - b)).map((t) => <option key={t} value={t}>{clock(t)}</option>)}</select></label>
-          <p className={problem ? "problem full" : "free full"} role="status">{problem || `${person.name} is free at ${clock(start)}.`}</p>
-          <button type="submit" className="button full" disabled={Boolean(problem)}>{moving ? "Move appointment" : "Book appointment"}</button>
-        </form>
-      )}
-    </Modal>
+      </Sheet>
+    );
+  }
+  const book = () => { const done = { ...draft, start: at }; saveAppointment(done); setSaved(done); };
+
+  return (
+    <Sheet title={title} onClose={onClose}
+      foot={<><p>{at === undefined ? "Choose another day" : <><b>{formatDay(addDays(today, on))}, {clock(at)}</b>{person.name}</>}</p><button type="button" className="button" disabled={at === undefined} onClick={book}>{moving ? "Move here" : "Book appointment"}</button></>}>
+      <div className="fields">
+        {from ? <div className="who"><Avatar name={from.name} /><p>Patient<b>{from.name}</b></p></div>
+          : <label>Patient<select value={who} onChange={(e) => setWho(e.target.value)}>{patients.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></label>}
+        <label>Treatment<select value={treatment} onChange={(e) => setTreatment(e.target.value)}>{treatments.map((t) => <option key={t}>{t}</option>)}</select></label>
+
+        <div role="group" aria-labelledby="book-with"><h3 id="book-with">With</h3>
+          <div className="staff">{dentists.map((d) => <button key={d.id} type="button" aria-pressed={dentist === d.id} onClick={() => setDentist(d.id)}><Avatar name={d.name} /><span><b>{d.name}</b>{d.role}</span></button>)}</div>
+        </div>
+        <div role="group" aria-labelledby="book-day"><h3 id="book-day">Day</h3>
+          <div className="day-chips">
+            {days.map((d) => {
+              const date = addDays(today, d), busy = appointments.filter((a) => a.day === d && a.dentist === dentist && a.status !== "cancelled").length;
+              return <button key={d} type="button" aria-pressed={on === d} aria-label={`${formatDay(date)}, ${busy} booked`} onClick={() => setDay(d)}>{d === 0 ? "Today" : date.toLocaleDateString("en-GB", { weekday: "short" })}<b>{date.getDate()}</b><span><Icon name="person" />{busy}</span></button>;
+            })}
+          </div>
+        </div>
+        <div role="group" aria-labelledby="book-time"><h3 id="book-time">Time</h3>
+          {free.length === 0 && <p className="problem">{person.name} has no free time that day.</p>}
+          <div className="time-chips">
+            {offered.filter((t) => t < breakFrom || t >= breakTo).map((t) => <button key={t} type="button" disabled={!free.includes(t)} aria-pressed={at === t} onClick={() => setStart(t)}>{clock(t)}</button>)}
+          </div>
+        </div>
+      </div>
+    </Sheet>
   );
 }
